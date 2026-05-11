@@ -1,3 +1,6 @@
+//go:build arm
+// +build arm
+
 package fb
 
 type FixScreeninfo struct {

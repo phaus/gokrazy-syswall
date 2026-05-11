@@ -5,8 +5,9 @@ import (
 	"log"
 	"os"
 	"os/signal"
-	"syscall"
 	"time"
+
+	"golang.org/x/sys/unix"
 
 	"github.com/philipp/gokrazy-syswall/pkg/config"
 	"github.com/philipp/gokrazy-syswall/pkg/display"
@@ -54,7 +55,7 @@ func main() {
 
 	// Listen for shutdown signal
 	sigCh := make(chan os.Signal, 1)
-	signal.Notify(sigCh, syscall.SIGTERM, syscall.SIGINT)
+	signal.Notify(sigCh, unix.SIGTERM, unix.SIGINT)
 
 	ticker := time.NewTicker(time.Second)
 	defer ticker.Stop()
@@ -88,16 +89,11 @@ func switchToGraphics() {
 	}
 }
 
-func switchToText() {
-	vtSetMode("/dev/tty0", KD_TEXT)
-	// Switch back to VT1 to show text
-	syscall.IoctlSetInt(0, VT_ACTIVATE, 1)
-}
-
 const (
-	KDSETMODE = 0x4B3A
+	KDSETMODE  = 0x4B3A
 	KD_GRAPHICS = 1
 	KD_TEXT     = 0
+	VT_ACTIVATE = 0x5606
 )
 
 func vtSetMode(device string, mode int) error {
@@ -106,5 +102,10 @@ func vtSetMode(device string, mode int) error {
 		return err
 	}
 	defer f.Close()
-	return syscall.IoctlSetInt(int(f.Fd()), KDSETMODE, mode)
+	return unix.IoctlSetInt(int(f.Fd()), KDSETMODE, mode)
+}
+
+func switchToText() {
+	vtSetMode("/dev/tty0", KD_TEXT)
+	unix.IoctlSetInt(0, VT_ACTIVATE, 1)
 }
