@@ -34,7 +34,7 @@ func main() {
 
 	// Open framebuffer
 	log.Printf("display: opening /dev/fb0")
-	drawer, err := display.New("/dev/fb0")
+	drawer, err := display.New("/dev/fb0", cfg)
 	if err != nil {
 		log.Fatalf("display: %v", err)
 	}
@@ -45,7 +45,7 @@ func main() {
 	render := func() {
 		sys := system.Refresh()
 		net := network.Refresh()
-		if err := drawer.RenderPage(mode, sys, net, false); err != nil {
+		if err := drawer.RenderPage(mode, sys, net); err != nil {
 			log.Printf("render: %v", err)
 		}
 	}

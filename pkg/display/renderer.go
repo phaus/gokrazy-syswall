@@ -7,6 +7,7 @@ import (
 	"os"
 	"strconv"
 
+	"github.com/philipp/gokrazy-syswall/pkg/config"
 	"github.com/fogleman/gg"
 	"github.com/golang/freetype/truetype"
 	gofont "golang.org/x/image/font/gofont/goregular"
@@ -28,17 +29,22 @@ const (
 
 // Drawer renders sys-wall content to the Linux framebuffer.
 type Drawer struct {
-	fbDev  *fb.Device
-	vinfo  fb.VarScreeninfo
-	dc     *gg.Context
-	buffer *image.RGBA
-	width  int
-	height int
-	scale  float64
+	fbDev       *fb.Device
+	vinfo       fb.VarScreeninfo
+	dc          *gg.Context
+	buffer      *image.RGBA
+	config      *config.Config
+	width       int
+	height      int
+	scale       float64
+	registered  bool
 }
 
 // New creates a Drawer backed by /dev/fb0.
-func New(fbPath string) (*Drawer, error) {
+func New(fbPath string, cfg *config.Config) (*Drawer, error) {
+	if cfg == nil {
+		cfg = &config.Config{}
+	}
 	dev, err := fb.Open(fbPath)
 	if err != nil {
 		return nil, err
@@ -64,13 +70,15 @@ func New(fbPath string) (*Drawer, error) {
 	}
 
 	return &Drawer{
-		fbDev:  dev,
-		vinfo:  vinfo,
-		dc:     dc,
-		buffer: buffer,
-		width:  w,
-		height: h,
-		scale:  scale,
+		fbDev:      dev,
+		vinfo:      vinfo,
+		dc:         dc,
+		buffer:     buffer,
+		config:     cfg,
+		width:      w,
+		height:     h,
+		scale:      scale,
+		registered: cfg.SystemID != "",
 	}, nil
 }
 
@@ -99,7 +107,7 @@ func (d *Drawer) Close() {
 }
 
 // RenderPage renders the current page to the framebuffer.
-func (d *Drawer) RenderPage(mode RenderMode, sys *system.Info, net *network.Info, registered bool) error {
+func (d *Drawer) RenderPage(mode RenderMode, sys *system.Info, net *network.Info) error {
 	dc := d.dc
 	sc := d.scale
 
@@ -113,7 +121,7 @@ func (d *Drawer) RenderPage(mode RenderMode, sys *system.Info, net *network.Info
 	case NetworkPage:
 		d.renderNetworkPage(dc, net, sc)
 	case RegisterPage:
-		d.renderRegisterPage(dc, registered, sc)
+		d.renderRegisterPage(dc, d.registered, sc)
 	}
 
 	return d.blit()
@@ -244,8 +252,14 @@ func (d *Drawer) renderRegisterPage(dc *gg.Context, registered bool, sc float64)
 	drawQRPattern(dc, qrX, qrY, float64(qrSize))
 
 	if registered {
+		did := d.config.SystemID
+		if did == "" {
+			did = "unknown"
+		}
 		dc.SetRGB(0, 0.78, 0)
 		dc.DrawStringAnchored("Device already registered", float64(d.width)/2, qrY+float64(qrSize)+em, 0.5, 0.5)
+		dc.SetRGB(0.5, 0.5, 0.5)
+		dc.DrawStringAnchored(did, float64(d.width)/2, qrY+float64(qrSize)+em*2, 0.5, 0.5)
 	} else {
 		dc.SetRGB(1, 1, 1)
 		dc.DrawStringAnchored("Scan QR to register device", float64(d.width)/2, qrY+float64(qrSize)+em, 0.5, 0.5)
